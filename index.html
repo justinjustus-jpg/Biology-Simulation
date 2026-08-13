@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plant Transpiration Simulation</title>
+<style>
+  :root{
+    --bg:#f6f7f4;
+    --panel:#ffffff;
+    --border:#d7ddd2;
+    --text:#22301f;
+    --text-soft:#5b6b56;
+    --green-dark:#2f5f3d;
+    --green:#4f9a5f;
+    --green-light:#8fc79a;
+    --blue:#2f6fb0;
+    --blue-light:#7fb3e0;
+    --vapour:#98a39a;
+    --accent-low:#5b8fd6;
+    --accent-mod:#e0a63a;
+    --accent-high:#d1592f;
+    --radius:6px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .app{
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+  header{
+    padding:14px 20px 10px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--panel);
+  }
+  header h1{
+    margin:0;
+    font-size:1.35rem;
+    color:var(--green-dark);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  header h1 svg{ width:26px; height:26px; flex:none; }
+  header p{
+    margin:4px 0 0 0;
+    font-size:0.9rem;
+    color:var(--text-soft);
+  }
+  main{
+    flex:1;
+    display:flex;
+    gap:14px;
+    padding:14px 16px;
+    align-items:stretch;
+  }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px 16px;
+  }
+  .panel h2{
+    margin:0 0 12px 0;
+    font-size:0.78rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--text-soft);
+    font-weight:700;
+  }
+  #controlsPanel{
+    width:230px;
+    flex:none;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  #centerPanel{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    min-width:280px;
+  }
+  #resultsPanel{
+    width:230px;
+    flex:none;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .control{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .control label{
+    font-size:0.88rem;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .control label .icon{ width:16px; height:16px; flex:none; }
+  .control input[type=range]{
+    width:100%;
+    height:28px;
+    accent-color: var(--green-dark);
+    cursor:pointer;
+  }
+  .control .value{
+    font-size:0.85rem;
+    color:var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .plant-title{
+    font-size:0.78rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--text-soft);
+    font-weight:700;
+    margin-bottom:6px;
+    text-align:center;
+  }
+  #plantStage{
+    width:100%;
+    max-width:340px;
+    position:relative;
+  }
+  svg.stage-svg{
+    width:100%;
+    height:auto;
+    display:block;
+  }
+  .stomata-readout{
+    text-align:center;
+    margin-top:6px;
+    font-size:0.8rem;
+    color:var(--text-soft);
+  }
+  .stomata-readout strong{
+    color:var(--text);
+    display:block;
+    font-size:0.9rem;
+    letter-spacing:0.03em;
+  }
+  .result-block{
+    text-align:center;
+  }
+  .classification{
+    font-size:1.5rem;
+    font-weight:800;
+    letter-spacing:0.04em;
+    margin:6px 0 8px 0;
+  }
+  .classification.low{ color: var(--accent-low); }
+  .classification.moderate{ color: var(--accent-mod); }
+  .classification.high{ color: var(--accent-high); }
+  .meter{
+    width:100%;
+    height:16px;
+    background:#eef1ea;
+    border:1px solid var(--border);
+    border-radius:4px;
+    overflow:hidden;
+    margin-bottom:10px;
+  }
+  .meter-fill{
+    height:100%;
+    width:0%;
+    background: linear-gradient(90deg, var(--accent-low), var(--accent-mod), var(--accent-high));
+    transition: width 0.35s ease;
+  }
+  .rate-line{
+    font-size:0.95rem;
+    font-weight:600;
+    color:var(--text);
+  }
+  .rate-unit{
+    font-size:0.78rem;
+    color:var(--text-soft);
+    font-weight:400;
+  }
+  .model-note{
+    font-size:0.72rem;
+    color:var(--text-soft);
+    line-height:1.35;
+    border-top:1px solid var(--border);
+    padding-top:8px;
+    margin-top:auto;
+  }
+  footer{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    padding:10px 16px 18px 16px;
+  }
+  button{
+    font-family:inherit;
+    font-size:0.9rem;
+    font-weight:600;
+    padding:10px 22px;
+    border-radius:var(--radius);
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--green-dark);
+    cursor:pointer;
+    min-height:42px;
+    min-width:120px;
+  }
+  button:hover{ background:#eef4ec; }
+  button:focus-visible, input:focus-visible{
+    outline:3px solid var(--blue-light);
+    outline-offset:2px;
+  }
+  #viewToggleBtn{
+    background:var(--green-dark);
+    color:#fff;
+    border-color:var(--green-dark);
+  }
+  #viewToggleBtn:hover{ background:#264d32; }
+
+  @media (max-width: 860px){
+    main{ flex-direction:column; }
+    #controlsPanel, #resultsPanel{ width:auto; }
+    header p{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4f9a5f" d="M12 2c-4 3-7 7-7 11a7 7 0 0 0 14 0c0-4-3-8-7-11zm0 16a4 4 0 0 1-4-4c0-1.5 1-3.2 2.3-4.9L12 6.8l1.7 2.3C15 10.8 16 12.5 16 14a4 4 0 0 1-4 4z"/></svg>
+      Plant Transpiration
+    </h1>
+    <p>Explore how environmental conditions affect transpiration.</p>
+  </header>
+
+  <main>
+    <!-- LEFT: Environmental controls -->
+    <section id="controlsPanel" class="panel" aria-label="Environmental controls">
+      <h2>Environment</h2>
+
+      <div class="control">
+        <label for="lightSlider"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#e0a63a"/></svg>Light intensity</label>
+        <input type="range" id="lightSlider" min="0" max="100" step="1" value="60" aria-describedby="lightValue">
+        <div class="value" id="lightValue">60%</div>
+      </div>
+
+      <div class="control">
+        <label for="tempSlider"><svg class="icon" viewBox="0 0 24 24"><rect x="10" y="3" width="4" height="12" rx="2" fill="#d1592f"/><circle cx="12" cy="18" r="3.2" fill="#d1592f"/></svg>Temperature</label>
+        <input type="range" id="tempSlider" min="10" max="40" step="1" value="25" aria-describedby="tempValue">
+        <div class="value" id="tempValue">25°C</div>
+      </div>
+
+      <div class="control">
+        <label for="windSlider"><svg class="icon" viewBox="0 0 24 24"><path fill="none" stroke="#7fa7c9" stroke-width="1.8" stroke-linecap="round" d="M3 8h11a2.5 2.5 0 1 0-2-4M3 12h15a2.5 2.5 0 1 1-2 4M3 16h9"/></svg>Wind speed</label>
+        <input type="range" id="windSlider" min="0" max="100" step="1" value="20" aria-describedby="windValue">
+        <div class="value" id="windValue">20%</div>
+      </div>
+
+      <div class="control">
+        <label for="humiditySlider"><svg class="icon" viewBox="0 0 24 24"><path fill="#5b8fd6" d="M12 2c3 4.5 6 8.2 6 11.5a6 6 0 0 1-12 0C6 10.2 9 6.5 12 2z"/></svg>Relative humidity</label>
+        <input type="range" id="humiditySlider" min="0" max="100" step="1" value="50" aria-describedby="humidityValue">
+        <div class="value" id="humidityValue">50%</div>
+      </div>
+    </section>
+
+    <!-- CENTER: Plant / Leaf view -->
+    <section id="centerPanel" class="panel" aria-label="Plant view">
+      <div class="plant-title" id="stageTitle">Plant &amp; Water Flow</div>
+      <div id="plantStage">
+        <!-- Whole plant view -->
+        <svg id="plantSvg" class="stage-svg" viewBox="0 0 400 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram of a plant showing water movement">
+          <!-- soil -->
+          <rect x="0" y="480" width="400" height="40" fill="#e7e1d4"></rect>
+          <!-- roots -->
+          <g id="roots" stroke="#8a6b45" stroke-width="4" stroke-linecap="round" fill="none">
+            <path d="M200,480 C185,495 170,500 155,512"></path>
+            <path d="M200,480 C215,495 230,500 245,512"></path>
+            <path d="M200,480 C200,498 200,505 200,516"></path>
+          </g>
+          <!-- xylem pathway (subtle dashed line inside stem) -->
+          <line id="xylemLine" x1="200" y1="480" x2="200" y2="195" stroke="#7fb3e0" stroke-width="2" stroke-dasharray="2 6" opacity="0.8"></line>
+          <!-- stem -->
+          <line id="stem" x1="200" y1="480" x2="200" y2="190" stroke="#2f5f3d" stroke-width="9" stroke-linecap="round"></line>
+
+          <!-- leaves (each group is transformed for wind sway in JS) -->
+          <g id="leaf1">
+            <path d="M0,0 C-55,-8 -95,-30 -110,-55 C-70,-58 -25,-40 0,0 Z" fill="#4f9a5f" stroke="#2f5f3d" stroke-width="2"></path>
+            <path d="M-8,-6 C-45,-20 -80,-38 -105,-53" fill="none" stroke="#2f5f3d" stroke-width="1.4" opacity="0.6"></path>
+          </g>
+          <g id="leaf2">
+            <path d="M0,0 C55,-8 95,-30 110,-55 C70,-58 25,-40 0,0 Z" fill="#4f9a5f" stroke="#2f5f3d" stroke-width="2"></path>
+            <path d="M8,-6 C45,-20 80,-38 105,-53" fill="none" stroke="#2f5f3d" stroke-width="1.4" opacity="0.6"></path>
+          </g>
+          <g id="leaf3">
+            <path d="M0,0 C-18,-45 -12,-85 0,-115 C12,-85 18,-45 0,0 Z" fill="#5aa76a" stroke="#2f5f3d" stroke-width="2"></path>
+            <path d="M0,-4 L0,-110" fill="none" stroke="#2f5f3d" stroke-width="1.4" opacity="0.6"></path>
+          </g>
+
+          <!-- water particles (recycled) -->
+          <g id="waterParticles"></g>
+
+          <!-- vapour particles from leaves (recycled) -->
+          <g id="vapourParticlesPlant"></g>
+
+          <!-- small stomata indicator below the plant -->
+          <g id="stomataIndicator" transform="translate(200,440)">
+            <g id="stomaIconLeft" transform="translate(-22,0)"></g>
+            <g id="stomaIconRight" transform="translate(22,0)"></g>
+          </g>
+        </svg>
+
+        <!-- Leaf close-up view -->
+        <svg id="leafSvg" class="stage-svg" viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Close-up diagram of a leaf stoma" style="display:none;">
+          <!-- leaf body -->
+          <path d="M20,150 C120,40 360,40 460,150 C360,260 120,260 20,150 Z" fill="#eef6ee" stroke="#2f5f3d" stroke-width="3"></path>
+          <!-- veins -->
+          <g stroke="#4f9a5f" stroke-width="2" fill="none" opacity="0.8">
+            <path d="M30,150 L450,150"></path>
+            <path d="M120,150 C130,120 150,100 170,90"></path>
+            <path d="M120,150 C130,180 150,200 170,210"></path>
+            <path d="M300,150 C310,120 330,100 350,90"></path>
+            <path d="M300,150 C310,180 330,200 350,210"></path>
+          </g>
+          <!-- lower epidermis strip -->
+          <rect x="20" y="196" width="440" height="30" fill="#dcebda"></rect>
+
+          <!-- guard cells + pore -->
+          <g id="guardCellLeft"></g>
+          <g id="guardCellRight"></g>
+
+          <!-- pathway labels -->
+          <text x="240" y="60" text-anchor="middle" font-size="13" fill="#5b6b56" font-family="inherit">Water inside leaf → evaporation → water vapour → pore → atmosphere</text>
+
+          <!-- vapour particles from pore -->
+          <g id="vapourParticlesLeaf"></g>
+        </svg>
+      </div>
+
+      <div class="stomata-readout">
+        <span id="stomataLabel">Partially open</span>
+        <strong id="stomataSub">Stomata</strong>
+      </div>
+    </section>
+
+    <!-- RIGHT: Results -->
+    <section id="resultsPanel" class="panel" aria-label="Results">
+      <h2>Results</h2>
+      <div class="result-block">
+        <div style="font-size:0.78rem; color:var(--text-soft); letter-spacing:0.05em; text-transform:uppercase;">Transpiration</div>
+        <div class="classification moderate" id="classificationLabel">MODERATE</div>
+        <div class="meter" role="progressbar" aria-label="Transpiration meter" aria-valuemin="0" aria-valuemax="100" id="meterBar" aria-valuenow="50">
+          <div class="meter-fill" id="meterFill"></div>
+        </div>
+        <div class="rate-line"><span id="rateValue">3.0</span> <span class="rate-unit">relative units h⁻¹</span></div>
+      </div>
+      <div class="model-note">
+        <strong>Model note:</strong> Transpiration values are relative and are intended to illustrate biological relationships rather than represent measurements from a real plant.
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <button id="viewToggleBtn" type="button">VIEW LEAF</button>
+    <button id="resetBtn" type="button">RESET</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     1. SIMULATION STATE
+  ============================================================ */
+  const simulationState = {
+    light: 60,
+    temperature: 25,
+    wind: 20,
+    humidity: 50,
+    stomatalAperture: 0,
+    transpirationRate: 0,
+    variationFactor: 1,
+    view: "plant"
+  };
+
+  // Normalisation bounds for the classification meter (derived from the
+  // theoretical min/max of the model with variationFactor = 1).
+  const TRANSPIRATION_MIN = 0.14;
+  const TRANSPIRATION_MAX = 9.10;
+
+  /* ============================================================
+     2. MATHEMATICAL MODEL
+  ============================================================ */
+  function calculateStomatalAperture(light){
+    let aperture = 0.20 + 0.75 * Math.sqrt(light / 100);
+    return Math.max(0.20, Math.min(0.95, aperture));
+  }
+
+  function calculateStomatalEffect(aperture){
+    return 0.15 + 0.85 * aperture;
+  }
+
+  function calculateTemperatureEffect(temperature){
+    let effect = 0.55 + 0.045 * (temperature - 10);
+    // reasonable upper limit to avoid extreme visual behaviour
+    return Math.min(effect, 2.2);
+  }
+
+  function calculateWindEffect(wind){
+    return 0.65 + 0.35 * Math.sqrt(wind / 100);
+  }
+
+  function calculateHumidityEffect(humidity){
+    return 1 - 0.75 * (humidity / 100);
+  }
+
+  function calculateTranspiration(state){
+    const baseRate = 5.0;
+    const stomatalAperture = calculateStomatalAperture(state.light);
+    const stomatalEffect = calculateStomatalEffect(stomatalAperture);
+    const temperatureEffect = calculateTemperatureEffect(state.temperature);
+    const windEffect = calculateWindEffect(state.wind);
+    const humidityEffect = calculateHumidityEffect(state.humidity);
+
+    const rate = baseRate * stomatalEffect * temperatureEffect * windEffect * humidityEffect * state.variationFactor;
+
+    return { stomatalAperture, rate };
+  }
+
+  function newVariationFactor(){
+    return 0.95 + Math.random() * 0.10;
+  }
+
+  function recalculate(){
+    const { stomatalAperture, rate } = calculateTranspiration(simulationState);
+    simulationState.stomatalAperture = stomatalAperture;
+    simulationState.transpirationRate = rate;
+  }
+
+  /* ============================================================
+     3. DOM REFERENCES
+  ============================================================ */
+  const lightSlider = document.getElementById("lightSlider");
+  const tempSlider = document.getElementById("tempSlider");
+  const windSlider = document.getElementById("windSlider");
+  const humiditySlider = document.getElementById("humiditySlider");
+
+  const lightValue = document.getElementById("lightValue");
+  const tempValue = document.getElementById("tempValue");
+  const windValue = document.getElementById("windValue");
+  const humidityValue = document.getElementById("humidityValue");
+
+  const classificationLabel = document.getElementById("classificationLabel");
+  const meterFill = document.getElementById("meterFill");
+  const meterBar = document.getElementById("meterBar");
+  const rateValue = document.getElementById("rateValue");
+  const stomataLabel = document.getElementById("stomataLabel");
+
+  const plantSvg = document.getElementById("plantSvg");
+  const leafSvg = document.getElementById("leafSvg");
+  const stageTitle = document.getElementById("stageTitle");
+  const viewToggleBtn = document.getElementById("viewToggleBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const leaf1 = document.getElementById("leaf1");
+  const leaf2 = document.getElementById("leaf2");
+  const leaf3 = document.getElementById("leaf3");
+
+  const waterParticlesGroup = document.getElementById("waterParticles");
+  const vapourParticlesPlantGroup = document.getElementById("vapourParticlesPlant");
+  const vapourParticlesLeafGroup = document.getElementById("vapourParticlesLeaf");
+
+  const stomaIconLeft = document.getElementById("stomaIconLeft");
+  const stomaIconRight = document.getElementById("stomaIconRight");
+  const guardCellLeft = document.getElementById("guardCellLeft");
+  const guardCellRight = document.getElementById("guardCellRight");
+
+  /* ============================================================
+     4. UI UPDATE
+  ============================================================ */
+  function updateUI(){
+    lightValue.textContent = simulationState.light + "%";
+    tempValue.textContent = simulationState.temperature + "°C";
+    windValue.textContent = simulationState.wind + "%";
+    humidityValue.textContent = simulationState.humidity + "%";
+
+    // classification
+    let pct = (simulationState.transpirationRate - TRANSPIRATION_MIN) / (TRANSPIRATION_MAX - TRANSPIRATION_MIN) * 100;
+    pct = Math.max(0, Math.min(100, pct));
+
+    let label, cls;
+    if (pct <= 33){ label = "LOW"; cls = "low"; }
+    else if (pct <= 66){ label = "MODERATE"; cls = "moderate"; }
+    else { label = "HIGH"; cls = "high"; }
+
+    classificationLabel.textContent = label;
+    classificationLabel.className = "classification " + cls;
+    meterFill.style.width = pct + "%";
+    meterBar.setAttribute("aria-valuenow", Math.round(pct));
+    rateValue.textContent = simulationState.transpirationRate.toFixed(1);
+
+    // stomata text label
+    const ap = simulationState.stomatalAperture * 100;
+    let stomaText;
+    if (ap <= 35) stomaText = "Mostly closed";
+    else if (ap <= 65) stomaText = "Partially open";
+    else stomaText = "Mostly open";
+    stomataLabel.textContent = stomaText;
+
+    updateStomata();
+  }
+
+  /* ============================================================
+     5. STOMATA RENDERING (plant indicator + leaf view guard cells)
+  ============================================================ */
+  function stomaIconSVG(aperture, scale){
+    // aperture: 0.2 - 0.95 -> pore gap in px
+    const gap = 2 + aperture * 10 * scale;
+    const cellW = 9 * scale;
+    const cellH = 5 * scale;
+    const halfGap = gap / 2;
+    return (
+      '<ellipse cx="' + (-halfGap - cellW/2) + '" cy="0" rx="' + cellW + '" ry="' + cellH + '" fill="#3f7a4f" stroke="#2f5f3d" stroke-width="1"></ellipse>' +
+      '<ellipse cx="' + (halfGap + cellW/2) + '" cy="0" rx="' + cellW + '" ry="' + cellH + '" fill="#3f7a4f" stroke="#2f5f3d" stroke-width="1"></ellipse>' +
+      '<rect x="' + (-halfGap) + '" y="-1.6" width="' + gap + '" height="3.2" fill="#1c2a1c" opacity="0.85"></rect>'
+    );
+  }
+
+  function updateStomata(){
+    const ap = simulationState.stomatalAperture;
+    // small indicator under plant
+    stomaIconLeft.innerHTML = stomaIconSVG(ap, 1);
+    stomaIconRight.innerHTML = stomaIconSVG(ap, 1);
+
+    // large guard cells in leaf view (centered around x=240, y=211)
+    const gap = 6 + ap * 60; // px pore width, larger scale for close-up
+    const halfGap = gap / 2;
+    const cellW = 55, cellH = 20;
+    guardCellLeft.setAttribute("transform", "translate(" + (240 - halfGap - cellW/2) + ",211)");
+    guardCellLeft.innerHTML = '<ellipse rx="' + cellW + '" ry="' + cellH + '" fill="#6db07c" stroke="#2f5f3d" stroke-width="2"></ellipse>';
+    guardCellRight.setAttribute("transform", "translate(" + (240 + halfGap + cellW/2) + ",211)");
+    guardCellRight.innerHTML = '<ellipse rx="' + cellW + '" ry="' + cellH + '" fill="#6db07c" stroke="#2f5f3d" stroke-width="2"></ellipse>';
+
+    // pore itself (drawn after guard cells, so re-add on group parent)
+    let existingPore = document.getElementById("stomaPoreLeaf");
+    if (existingPore) existingPore.remove();
+    const poreRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    poreRect.setAttribute("id", "stomaPoreLeaf");
+    poreRect.setAttribute("x", 240 - halfGap);
+    poreRect.setAttribute("y", 211 - 4);
+    poreRect.setAttribute("width", gap);
+    poreRect.setAttribute("height", 8);
+    poreRect.setAttribute("fill", "#1c2a1c");
+    poreRect.setAttribute("opacity", "0.85");
+    guardCellRight.parentNode.insertBefore(poreRect, vapourParticlesLeafGroup);
+  }
+
+  /* ============================================================
+     6. WATER PARTICLES (xylem stream, root -> leaf)
+  ============================================================ */
+  const WATER_PARTICLE_COUNT = 12;
+  const waterParticles = [];
+
+  function initWaterParticles(){
+    waterParticlesGroup.innerHTML = "";
+    waterParticles.length = 0;
+    for (let i = 0; i < WATER_PARTICLE_COUNT; i++){
+      const t = i / WATER_PARTICLE_COUNT; // stagger starting positions
+      const el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      el.setAttribute("r", "4");
+      el.setAttribute("fill", "#2f6fb0");
+      el.setAttribute("opacity", "0.9");
+      waterParticlesGroup.appendChild(el);
+      waterParticles.push({ t: t, el: el });
+    }
+  }
+
+  function updateWaterParticles(dt){
+    // speed scales with transpiration rate, normalised against expected range
+    const norm = Math.max(0.15, Math.min(1, (simulationState.transpirationRate - TRANSPIRATION_MIN) / (TRANSPIRATION_MAX - TRANSPIRATION_MIN)));
+    const speed = 0.12 + norm * 0.55; // progress per second along the stem
+
+    const yStart = 478, yEnd = 205;
+
+    waterParticles.forEach(function(p){
+      p.t += speed * dt;
+      if (p.t >= 1) p.t -= 1;
+
+      const y = yStart + (yEnd - yStart) * p.t;
+      // gentle side-to-side drift to hint at the xylem pathway, fades near top
+      const wobble = Math.sin(p.t * Math.PI * 4) * 3 * (1 - p.t);
+      const x = 200 + wobble;
+      const opacity = 0.9 * (1 - Math.max(0, p.t - 0.85) / 0.15);
+
+      p.el.setAttribute("cx", x.toFixed(1));
+      p.el.setAttribute("cy", y.toFixed(1));
+      p.el.setAttribute("opacity", Math.max(0, opacity).toFixed(2));
+    });
+  }
+
+  /* ============================================================
+     7. VAPOUR PARTICLES (emitted from stomata, plant + leaf views)
+  ============================================================ */
+  const VAPOUR_POOL_SIZE = 24;
+  const vapourParticlesPlant = [];
+  const vapourParticlesLeaf = [];
+  let vapourSpawnAccumulatorPlant = 0;
+  let vapourSpawnAccumulatorLeaf = 0;
+
+  // origins on the plant where vapour is released (leaf tips)
+  const plantVapourOrigins = [
+    { x: 90, y: 262 },
+    { x: 310, y: 262 },
+    { x: 200, y: 200 }
+  ];
+
+  function initVapourPools(){
+    vapourParticlesPlantGroup.innerHTML = "";
+    vapourParticlesLeafGroup.innerHTML = "";
+    vapourParticlesPlant.length = 0;
+    vapourParticlesLeaf.length = 0;
+
+    for (let i = 0; i < VAPOUR_POOL_SIZE; i++){
+      const el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      el.setAttribute("r", "2.6");
+      el.setAttribute("fill", "#98a39a");
+      el.setAttribute("opacity", "0");
+      vapourParticlesPlantGroup.appendChild(el);
+      vapourParticlesPlant.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, el: el });
+    }
+    for (let i = 0; i < VAPOUR_POOL_SIZE; i++){
+      const el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      el.setAttribute("r", "4");
+      el.setAttribute("fill", "#98a39a");
+      el.setAttribute("opacity", "0");
+      vapourParticlesLeafGroup.appendChild(el);
+      vapourParticlesLeaf.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, el: el });
+    }
+  }
+
+  function spawnVapour(pool, x, y, dirX, dirY, dispersal){
+    for (let i = 0; i < pool.length; i++){
+      if (!pool[i].active){
+        const p = pool[i];
+        p.active = true;
+        p.x = x; p.y = y;
+        const spread = (Math.random() - 0.5) * 0.6;
+        p.vx = (dirX + spread) * dispersal;
+        p.vy = (dirY + spread * 0.4) * dispersal;
+        p.life = 0;
+        p.maxLife = 1.4 + Math.random() * 0.6;
+        return;
+      }
+    }
+  }
+
+  function updateVapourPool(pool, dt){
+    pool.forEach(function(p){
+      if (!p.active) return;
+      p.life += dt;
+      if (p.life >= p.maxLife){
+        p.active = false;
+        p.el.setAttribute("opacity", "0");
+        return;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const lifeFrac = p.life / p.maxLife;
+      const opacity = 0.55 * (1 - lifeFrac);
+      p.el.setAttribute("cx", p.x.toFixed(1));
+      p.el.setAttribute("cy", p.y.toFixed(1));
+      p.el.setAttribute("opacity", Math.max(0, opacity).toFixed(2));
+    });
+  }
+
+  function emissionsPerSecond(){
+    // approx targets: low 1-2/s, moderate 4-6/s, high 8-12/s
+    const norm = Math.max(0, Math.min(1, (simulationState.transpirationRate - TRANSPIRATION_MIN) / (TRANSPIRATION_MAX - TRANSPIRATION_MIN)));
+    return 1 + norm * 10;
+  }
+
+  function updateVapourParticles(dt){
+    const rate = emissionsPerSecond();
+    // humidity reduces how far vapour disperses outward (denser surrounding air)
+    const dispersal = 26 * (1 - 0.55 * (simulationState.humidity / 100));
+
+    if (simulationState.view === "plant"){
+      vapourSpawnAccumulatorPlant += rate * dt;
+      while (vapourSpawnAccumulatorPlant >= 1){
+        vapourSpawnAccumulatorPlant -= 1;
+        const origin = plantVapourOrigins[Math.floor(Math.random() * plantVapourOrigins.length)];
+        spawnVapour(vapourParticlesPlant, origin.x, origin.y, (origin.x < 200 ? -1 : origin.x > 200 ? 1 : 0), -0.6, dispersal * 0.4);
+      }
+      updateVapourPool(vapourParticlesPlant, dt);
+    } else {
+      vapourSpawnAccumulatorLeaf += rate * dt;
+      while (vapourSpawnAccumulatorLeaf >= 1){
+        vapourSpawnAccumulatorLeaf -= 1;
+        spawnVapour(vapourParticlesLeaf, 240, 211, 0, 1, dispersal);
+      }
+      updateVapourPool(vapourParticlesLeaf, dt);
+    }
+  }
+
+  /* ============================================================
+     8. HUMIDITY BACKGROUND PARTICLES (ambient vapour near leaf)
+  ============================================================ */
+  const HUMIDITY_POOL_SIZE = 30;
+  const humidityParticles = [];
+
+  function initHumidityParticles(){
+    for (let i = 0; i < HUMIDITY_POOL_SIZE; i++){
+      const el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      el.setAttribute("r", (2 + Math.random() * 1.6).toFixed(1));
+      el.setAttribute("fill", "#b7c2b7");
+      el.setAttribute("opacity", "0");
+      vapourParticlesPlantGroup.appendChild(el);
+      humidityParticles.push({
+        baseX: 40 + Math.random() * 320,
+        baseY: 210 + Math.random() * 110,
+        phase: Math.random() * Math.PI * 2,
+        el: el
+      });
+    }
+  }
+
+  function updateHumidityParticles(time){
+    const humidity = simulationState.humidity;
+    const activeCount = Math.round((humidity / 100) * HUMIDITY_POOL_SIZE);
+    humidityParticles.forEach(function(p, i){
+      if (i < activeCount){
+        const x = p.baseX + Math.sin(time * 0.4 + p.phase) * 6;
+        const y = p.baseY + Math.cos(time * 0.35 + p.phase) * 6;
+        p.el.setAttribute("cx", x.toFixed(1));
+        p.el.setAttribute("cy", y.toFixed(1));
+        p.el.setAttribute("opacity", "0.35");
+      } else {
+        p.el.setAttribute("opacity", "0");
+      }
+    });
+  }
+
+  /* ============================================================
+     9. LEAF MOVEMENT (wind)
+  ============================================================ */
+  function updateLeafMovement(time){
+    const windAmplitude = (simulationState.wind / 100) * 9; // degrees, max ~9deg
+    const sway = Math.sin(time * 1.6) * windAmplitude;
+    const swaySecondary = Math.sin(time * 1.6 + 1.1) * windAmplitude * 0.8;
+
+    leaf1.setAttribute("transform", "translate(200,262) rotate(" + (-18 + sway) + ")");
+    leaf2.setAttribute("transform", "translate(200,262) rotate(" + (18 + swaySecondary) + ")");
+    leaf3.setAttribute("transform", "translate(200,200) rotate(" + (sway * 0.6) + ")");
+  }
+
+  /* ============================================================
+     10. VIEW SWITCHING
+  ============================================================ */
+  function switchView(){
+    if (simulationState.view === "plant"){
+      simulationState.view = "leaf";
+      plantSvg.style.display = "none";
+      leafSvg.style.display = "block";
+      stageTitle.textContent = "Leaf Close-Up";
+      viewToggleBtn.textContent = "VIEW PLANT";
+    } else {
+      simulationState.view = "plant";
+      plantSvg.style.display = "block";
+      leafSvg.style.display = "none";
+      stageTitle.textContent = "Plant & Water Flow";
+      viewToggleBtn.textContent = "VIEW LEAF";
+    }
+  }
+
+  /* ============================================================
+     11. RESET
+  ============================================================ */
+  function resetSimulation(){
+    simulationState.light = 60;
+    simulationState.temperature = 25;
+    simulationState.wind = 20;
+    simulationState.humidity = 50;
+    simulationState.variationFactor = newVariationFactor();
+
+    lightSlider.value = 60;
+    tempSlider.value = 25;
+    windSlider.value = 20;
+    humiditySlider.value = 50;
+
+    if (simulationState.view === "leaf") switchView();
+
+    recalculate();
+    updateUI();
+  }
+
+  /* ============================================================
+     12. EVENT LISTENERS
+  ============================================================ */
+  lightSlider.addEventListener("input", function(){
+    simulationState.light = parseInt(lightSlider.value, 10);
+    recalculate();
+    updateUI();
+  });
+  tempSlider.addEventListener("input", function(){
+    simulationState.temperature = parseInt(tempSlider.value, 10);
+    recalculate();
+    updateUI();
+  });
+  windSlider.addEventListener("input", function(){
+    simulationState.wind = parseInt(windSlider.value, 10);
+    recalculate();
+    updateUI();
+  });
+  humiditySlider.addEventListener("input", function(){
+    simulationState.humidity = parseInt(humiditySlider.value, 10);
+    recalculate();
+    updateUI();
+  });
+
+  viewToggleBtn.addEventListener("click", switchView);
+  resetBtn.addEventListener("click", resetSimulation);
+
+  /* ============================================================
+     13. ANIMATION LOOP
+  ============================================================ */
+  let lastTimestamp = null;
+  let elapsed = 0;
+
+  function animationLoop(timestamp){
+    if (lastTimestamp === null) lastTimestamp = timestamp;
+    let dt = (timestamp - lastTimestamp) / 1000;
+    dt = Math.min(dt, 0.05); // clamp to avoid big jumps on tab refocus
+    lastTimestamp = timestamp;
+    elapsed += dt;
+
+    updatePlantAnimation(dt, elapsed);
+
+    requestAnimationFrame(animationLoop);
+  }
+
+  function updatePlantAnimation(dt, time){
+    updateLeafMovement(time);
+    updateWaterParticles(dt);
+    updateVapourParticles(dt);
+    updateHumidityParticles(time);
+  }
+
+  /* ============================================================
+     14. INITIALISE
+  ============================================================ */
+  function init(){
+    simulationState.variationFactor = newVariationFactor();
+    initWaterParticles();
+    initVapourPools();
+    initHumidityParticles();
+    recalculate();
+    updateUI();
+    requestAnimationFrame(animationLoop);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
